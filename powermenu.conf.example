@@ -1,9 +1,6 @@
 # phyos-powermenu settings: copy to ~/.config/phyos/powermenu/powermenu.conf
 # Every line is optional; a missing key keeps the default shown here.
 
-# overlay dims the whole monitor under the pointer; card is a small centered box
-layout = overlay
-
 # which tiles to show, in this order:
 # lock logout suspend hibernate reboot poweroff renew
 actions = lock logout poweroff reboot renew
