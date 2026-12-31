@@ -20,7 +20,6 @@ main(void)
 	char big[CONF_CMD_MAX + 40];
 
 	conf_defaults(&c);
-	CHECK(c.layout == PM_LAYOUT_OVERLAY);
 	CHECK(c.norder == 5);
 	CHECK(c.order[0] == PM_LOCK && c.order[4] == PM_RENEW);
 	CHECK(c.select == PM_POWEROFF);
@@ -38,13 +37,11 @@ main(void)
 
 	/* every key, comments, blank lines */
 	CHECK(conf_parse(&c, "# comment\n\n"
-			     "layout = card   # small box\n"
-			     "actions = suspend, lock reboot poweroff\n"
+			     "actions = suspend, lock reboot poweroff   # no renew\n"
 			     "select = reboot\n"
 			     "countdown = 10\n"
 			     "grab = no\n"
 			     "lock_cmd = i3lock -c 000000 # '#' stays in commands\n") == 0);
-	CHECK(c.layout == PM_LAYOUT_CARD);
 	CHECK(c.norder == 4 && c.order[0] == PM_SUSPEND && c.order[1] == PM_LOCK &&
 	      c.order[3] == PM_POWEROFF);
 	CHECK(c.select == PM_REBOOT);
@@ -58,10 +55,10 @@ main(void)
 
 	/* bad lines are counted and change nothing */
 	conf_defaults(&c);
-	CHECK(conf_parse(&c, "layout = huge\nactions = lock dance\nactions =\nselect = nope\n"
+	CHECK(conf_parse(&c, "layout = card\nactions = lock dance\nactions =\nselect = nope\n"
 			     "countdown = -1\ncountdown = 601\ncountdown = 5s\ngrab = maybe\n"
 			     "colour = blue\nno equals sign\nfoo_cmd = x\n") == 11);
-	CHECK(c.layout == PM_LAYOUT_OVERLAY && c.norder == 5 && c.select == PM_POWEROFF);
+	CHECK(c.norder == 5 && c.select == PM_POWEROFF);
 	CHECK(c.countdown == 0 && c.grab == 1);
 
 	/* a name given twice counts once */

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Drives phyos-powermenu in a virtual X display (with xcompmgr when it is installed, so the
-# overlay is translucent like under picom). Every run uses --dry-run, so the chosen action's
+# rounded corners are transparent like under picom). Every run uses --dry-run, so the chosen action's
 # command is printed instead of run. Screenshots go to tests/out/.
 # usage: tests/xvfb.sh ./phyos-powermenu
 set -u
@@ -21,7 +21,7 @@ trap 'kill $xpid $cpid 2>/dev/null; rm -rf "$tmp"' EXIT
 export DISPLAY=$disp HOME=$tmp/home XDG_CONFIG_HOME=$tmp/home/.config XDG_RUNTIME_DIR=$tmp/run \
 	GDK_BACKEND=x11 NO_AT_BRIDGE=1
 sleep 1
-# a wallpaper-like background, so the screenshots show what the overlay dims
+# a wallpaper-like background behind the box in the screenshots
 if command -v convert >/dev/null && command -v hsetroot >/dev/null; then
 	convert -size 1600x900 radial-gradient:'#1e5a9a-#0b0f1a' "$tmp/bg.png" 2>/dev/null &&
 		hsetroot -fill "$tmp/bg.png" >/dev/null 2>&1
@@ -60,8 +60,7 @@ finish() {
 	got=$(cut -f1 "$out/$name.stdout")
 }
 
-shot() { import -window root "$out/$1.png" 2>/dev/null; }
-shot_win() {
+shot() {
 	eval "$(xdotool getwindowgeometry --shell "$win")"
 	import -window root -crop "$((WIDTH + 120))x$((HEIGHT + 120))+$((X - 60))+$((Y - 60))" \
 		"$out/$1.png" 2>/dev/null
@@ -78,35 +77,46 @@ expect() { # expect WHAT STATUS ACTION
 # park the pointer in a corner: it must not pick a tile unless it moves
 xdotool mousemove 5 5
 
-# 1. overlay: covers the screen, fullscreen, Enter runs the default (power off)
-start overlay
+# 1. a small dialog in the middle; Enter runs the default tile (power off)
+start menu
 xprop -id "$win" WM_CLASS | grep -q '"phyos-powermenu"' && pass "WM_CLASS phyos-powermenu" ||
 	fail "WM_CLASS: $(xprop -id "$win" WM_CLASS)"
-xprop -id "$win" _NET_WM_STATE | grep -q _NET_WM_STATE_FULLSCREEN &&
-	pass "asks for fullscreen" || fail "no fullscreen state"
+xprop -id "$win" _NET_WM_WINDOW_TYPE | grep -q _NET_WM_WINDOW_TYPE_DIALOG &&
+	pass "window is a dialog" || fail "window type"
 eval "$(xdotool getwindowgeometry --shell "$win")"
-[ "$X" = 0 ] && [ "$Y" = 0 ] && [ "$WIDTH" = 1600 ] && [ "$HEIGHT" = 900 ] &&
-	pass "covers the monitor" || fail "geometry $X,$Y ${WIDTH}x$HEIGHT"
-shot overlay
+cx=$((X + WIDTH / 2)); cy=$((Y + HEIGHT / 2))
+[ $((cx - 800)) -le 2 ] && [ $((800 - cx)) -le 2 ] && [ $((cy - 450)) -le 2 ] &&
+	[ $((450 - cy)) -le 2 ] && pass "centered" || fail "not centered: $cx,$cy"
+[ "$WIDTH" -le 420 ] && [ "$HEIGHT" -le 200 ] && pass "small: ${WIDTH}x$HEIGHT" ||
+	fail "too big: ${WIDTH}x$HEIGHT"
+tile_x=$((X + 43)); tile_y=$((Y + 66))	# middle of the first tile
+shot menu
 xdotool key Return
 finish
 expect "Enter runs the selected tile (power off)" 0 poweroff
-grep -q 'poweroff -i' "$out/overlay.stdout" && pass "power off command" ||
-	fail "command: $(cat "$out/overlay.stdout")"
+grep -q 'poweroff -i' "$out/menu.stdout" && pass "power off command" ||
+	fail "command: $(cat "$out/menu.stdout")"
 
 # 2. arrows move the selection, and wrap
 start arrows
 xdotool key Right
 sleep 0.2
-shot arrows
 xdotool key Return
 finish
 expect "Right then Enter runs Restart" 0 reboot
 start wrap
 xdotool key Left Left Left
+sleep 0.3
+shot renew
 xdotool key Return
 finish
-expect "Left wraps to the last tile" 0 renew
+expect "Left wraps to the last tile (Renew pdwm)" 0 renew
+start renew-key
+xdotool key w
+finish
+expect "W runs Renew pdwm" 0 renew
+grep -q 'pOS-powermenu restart' "$out/renew-key.stdout" && pass "renew runs pOS-powermenu restart" ||
+	fail "renew command: $(cat "$out/renew-key.stdout")"
 
 # 3. a letter or a number runs its tile at once
 start letter
@@ -118,28 +128,23 @@ xdotool key 2
 finish
 expect "2 runs the second tile (Log out)" 0 logout
 
-# 4. Esc, q, a click outside and SIGTERM close it without running anything
+# 4. Esc, q and SIGTERM close it without running anything
 for how in Escape q; do
 	start "close-$how"
 	xdotool key "$how"
 	finish
 	expect "$how closes" 1 ""
 done
-start close-click
-xdotool mousemove 60 60 click 1
-finish
-expect "click outside closes" 1 ""
 start close-term
 kill -TERM "$mpid"
 finish
 expect "SIGTERM closes" 1 ""
 
-# 5. a click on a tile runs it (Lock is the first of five tiles in the middle row)
+# 5. a click on a tile runs it (Lock is the first tile)
 start click
-eval "$(xdotool getwindowgeometry --shell "$win")"
-xdotool mousemove 471 468
+xdotool mousemove "$tile_x" "$tile_y"
 sleep 0.2
-xdotool mousemove 472 470
+xdotool mousemove "$((tile_x + 2))" "$((tile_y + 2))"
 sleep 0.3
 shot hover
 xdotool click 1
@@ -192,28 +197,28 @@ t=$(($(date +%s) - t0))
 	pass "countdown runs power off after ${t}s" || fail "countdown: status $status '$got' ${t}s"
 rm -f "$phyconf"
 
-# 8. card layout: a dialog, centered, with its own tiles from the config
-printf 'layout = card\nactions = lock suspend reboot poweroff\nselect = lock\n' >"$conf"
-start card
-xprop -id "$win" _NET_WM_WINDOW_TYPE | grep -q _NET_WM_WINDOW_TYPE_DIALOG &&
-	pass "card is a dialog" || fail "card window type"
+# 8. tiles and the first selection from the config; the box stays centered
+printf 'actions = lock suspend reboot poweroff renew\nselect = lock\n' >"$conf"
+start tiles
 eval "$(xdotool getwindowgeometry --shell "$win")"
-cx=$((X + WIDTH / 2)); cy=$((Y + HEIGHT / 2))
-[ $((cx - 800)) -le 2 ] && [ $((800 - cx)) -le 2 ] && [ $((cy - 450)) -le 2 ] &&
-	[ $((450 - cy)) -le 2 ] && pass "card centered (${WIDTH}x$HEIGHT)" ||
-	fail "card not centered: $cx,$cy"
-shot_win card
+cx=$((X + WIDTH / 2))
+[ $((cx - 800)) -le 2 ] && [ $((800 - cx)) -le 2 ] && pass "six-tile box centered" ||
+	fail "six-tile box not centered: $cx"
+shot sleep-tile
 xdotool key Right
 xdotool key Return
 finish
-expect "card: Right from Lock is Sleep" 0 suspend
-start card-confirm --confirm
+expect "config: Right from Lock is Sleep" 0 suspend
+start tiles-confirm --confirm
 xdotool key p
 sleep 0.4
-shot_win card-confirm
+shot confirm-sleep-tile
+eval "$(xdotool getwindowgeometry --shell "$win")"
+[ $((X + WIDTH / 2 - 800)) -le 2 ] && [ $((800 - X - WIDTH / 2)) -le 2 ] &&
+	pass "confirmation keeps the box in place" || fail "box moved on confirmation"
 xdotool key Return
 finish
-expect "card confirmation" 0 poweroff
+expect "confirmation with the config's tiles" 0 poweroff
 rm -f "$conf"
 
 # 9. an ACTION on the command line opens on its confirmation

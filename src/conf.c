@@ -9,16 +9,13 @@
 #define LINE_MAX_LEN (CONF_CMD_MAX + 64)
 
 static const struct pm_action_info actions[PM_NACTIONS] = {
-	[PM_LOCK] = { "lock", "Lock", 'l', 0, 0, NULL, NULL, NULL },
-	[PM_LOGOUT] = { "logout", "Log out", 'o', 0, 1, "Log out?", "Log out",
-			"pdwm closes and every open app quits." },
-	[PM_SUSPEND] = { "suspend", "Sleep", 's', 0, 0, NULL, NULL, NULL },
-	[PM_HIBERNATE] = { "hibernate", "Hibernate", 'h', 0, 0, NULL, NULL, NULL },
-	[PM_REBOOT] = { "reboot", "Restart", 'r', 1, 1, "Restart the computer?", "Restart",
-			"Unsaved work in open apps will be lost." },
-	[PM_POWEROFF] = { "poweroff", "Power off", 'p', 1, 1, "Power off the computer?",
-			  "Power off", "Unsaved work in open apps will be lost." },
-	[PM_RENEW] = { "renew", "Reload pdwm", 'w', 0, 0, NULL, NULL, NULL },
+	[PM_LOCK] = { "lock", "Lock", 'l', 0, 0, NULL, NULL },
+	[PM_LOGOUT] = { "logout", "Log out", 'o', 0, 1, "Log out?", "Log out" },
+	[PM_SUSPEND] = { "suspend", "Sleep", 's', 0, 0, NULL, NULL },
+	[PM_HIBERNATE] = { "hibernate", "Hibernate", 'h', 0, 0, NULL, NULL },
+	[PM_REBOOT] = { "reboot", "Restart", 'r', 1, 1, "Restart?", "Restart" },
+	[PM_POWEROFF] = { "poweroff", "Power off", 'p', 1, 1, "Power off?", "Power off" },
+	[PM_RENEW] = { "renew", "Renew pdwm", 'w', 0, 0, NULL, NULL },
 };
 
 const struct pm_action_info *
@@ -57,7 +54,6 @@ conf_defaults(struct pm_conf *c)
 	size_t i;
 
 	memset(c, 0, sizeof *c);
-	c->layout = PM_LAYOUT_OVERLAY;
 	for (i = 0; i < sizeof order / sizeof order[0]; i++)
 		c->order[i] = order[i];
 	c->norder = (int)i;
@@ -176,15 +172,6 @@ apply_line(struct pm_conf *c, char *line)
 	if ((p = strchr(val, '#'))) {
 		*p = '\0';
 		val = trim(val);
-	}
-	if (!strcmp(key, "layout")) {
-		if (!strcmp(val, "overlay"))
-			c->layout = PM_LAYOUT_OVERLAY;
-		else if (!strcmp(val, "card"))
-			c->layout = PM_LAYOUT_CARD;
-		else
-			return -1;
-		return 0;
 	}
 	if (!strcmp(key, "actions"))
 		return parse_actions(val, c);

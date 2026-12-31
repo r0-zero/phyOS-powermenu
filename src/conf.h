@@ -4,7 +4,6 @@
  * File: $XDG_CONFIG_HOME/phyos/powermenu/powermenu.conf (default ~/.config). Optional; a
  * missing key keeps its default. "key = value" lines, '#' starts a comment.
  *
- *   layout = overlay              overlay (dims the whole screen) | card (small centered box)
  *   actions = lock logout poweroff reboot renew
  *                                 which tiles to show, in this order
  *   select = poweroff             tile selected when the menu opens
@@ -36,24 +35,17 @@ enum pm_action {
 	PM_NACTIONS
 };
 
-enum pm_layout {
-	PM_LAYOUT_OVERLAY,
-	PM_LAYOUT_CARD,
-};
-
 struct pm_action_info {
 	const char *id;		/* name in the config file and on the command line */
 	const char *label;	/* tile text */
 	char key;		/* shortcut letter, lower case */
 	int destructive;	/* drawn in red when selected */
 	int confirms;		/* asks first when confirmation is on */
-	const char *question;	/* confirm screen title */
+	const char *question;	/* confirmation line */
 	const char *verb;	/* confirm button text */
-	const char *warning;	/* confirm screen subtitle */
 };
 
 struct pm_conf {
-	enum pm_layout layout;
 	int order[PM_NACTIONS];	/* actions shown, in order */
 	int norder;
 	int select;		/* enum pm_action */
