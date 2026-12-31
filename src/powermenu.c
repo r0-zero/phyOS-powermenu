@@ -594,10 +594,10 @@ clock_tick(gpointer data)
 	struct ui *ui = data;
 	g_autoptr(GDateTime) now = g_date_time_new_now_local();
 	g_autofree char *t = g_date_time_format(now, "%H:%M");
-	g_autofree char *d = g_date_time_format(now, "%A, %e %B");
+	g_autofree char *d = g_date_time_format(now, "%A, %-d %B");
 
 	gtk_label_set_text(GTK_LABEL(ui->clock), t);
-	gtk_label_set_text(GTK_LABEL(ui->date), g_strstrip(d));
+	gtk_label_set_text(GTK_LABEL(ui->date), d);
 	return G_SOURCE_CONTINUE;
 }
 
